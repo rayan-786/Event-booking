@@ -394,7 +394,7 @@
               "status": "Conflict",
               "code": 409,
               "_postman_previewlanguage": "json",
-              "body": "{\n  \"success\": false,\n  \"message\": \"Total seats cannot be reduced below currently booked seats (1)\"\n}"
+              "body": "{\n \"success\": false,\n  \"message\": \"Total seats cannot be reduced below currently booked seats (1)\"\n}"
             }
           ]
         }
