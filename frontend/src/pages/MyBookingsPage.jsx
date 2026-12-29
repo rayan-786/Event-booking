@@ -1,16 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cancelBookingRequest, fetchMyBookingsRequest } from '../services/bookingService';
 import { extractErrorMessage } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { getDateParts } from '../utils/formatDate';
+import Badge from '../components/ui/Badge';
 import EmptyState from '../components/EmptyState';
 import ConfirmModal from '../components/ConfirmModal';
+import { BookingRowSkeleton } from '../components/ui/Skeleton';
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  ClockIcon,
+  MapPinIcon,
+  SearchIcon,
+  TicketIcon,
+} from '../components/ui/Icons';
+
+const STATUS_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'cancelled', label: 'Cancelled' },
+];
 
 export default function MyBookingsPage() {
+  const { user } = useAuth();
   const { showSuccess, showError } = useToast();
 
   const [bookings, setBookings] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [bookingToCancel, setBookingToCancel] = useState(null);
@@ -43,7 +63,7 @@ export default function MyBookingsPage() {
       setBookings((prev) =>
         prev.map((item) => (item.id === updatedBooking.id ? updatedBooking : item))
       );
-      showSuccess('Booking cancelled. The seat has been released.');
+      showSuccess('Booking cancelled. Seat released back to availability.');
       setBookingToCancel(null);
     } catch (err) {
       showError(extractErrorMessage(err, 'Unable to cancel booking.'));
@@ -54,130 +74,286 @@ export default function MyBookingsPage() {
     }
   };
 
-  const activeCount = bookings.filter((b) => b.status === 'active').length;
-  const cancelledCount = bookings.filter((b) => b.status === 'cancelled').length;
+  const counts = useMemo(() => {
+    const active = bookings.filter((b) => b.status === 'active').length;
+    const cancelled = bookings.filter((b) => b.status === 'cancelled').length;
+    return { all: bookings.length, active, cancelled };
+  }, [bookings]);
+
+  const filteredBookings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return bookings.filter((booking) => {
+      if (statusFilter !== 'all' && booking.status !== statusFilter) return false;
+      if (!q) return true;
+      const title = booking.event?.title?.toLowerCase() || '';
+      const venue = booking.event?.venue?.toLowerCase() || '';
+      return title.includes(q) || venue.includes(q) || booking.id.toLowerCase().includes(q);
+    });
+  }, [bookings, statusFilter, searchQuery]);
+
+  const firstName = user?.name?.split(' ')[0] || 'there';
 
   return (
-    <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex flex-col gap-4 border-b border-neutral-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">My Bookings</h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Track your active reservations and cancelled bookings in one place.
+          <p className="label-micro">Dashboard</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A]">
+            My Bookings
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            Welcome back, {firstName}. Manage your active reservations and booking history.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-sm">
-          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700">
-            Active: {activeCount}
-          </span>
-          <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-600">
-            Cancelled: {cancelledCount}
-          </span>
+        <Link to="/events" className="btn-primary self-start sm:self-auto">
+          Browse events
+          <ArrowRightIcon className="h-4 w-4" />
+        </Link>
+      </div>
+
+      {/* Metrics strip */}
+      <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 sm:grid-cols-3">
+        <div className="bg-white p-5">
+          <p className="label-micro">Total bookings</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[#0A0A0A]">
+            {loading ? '—' : counts.all}
+          </p>
+        </div>
+        <div className="bg-white p-5">
+          <p className="label-micro">Active reservations</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-700">
+            {loading ? '—' : counts.active}
+          </p>
+        </div>
+        <div className="bg-white p-5">
+          <p className="label-micro">Cancelled</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-neutral-500">
+            {loading ? '—' : counts.cancelled}
+          </p>
         </div>
       </div>
 
+      {/* Toolbar */}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter bookings by status">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                statusFilter === tab.id
+                  ? 'bg-[#0A0A0A] text-white'
+                  : 'border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:text-[#0A0A0A]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[11px] tabular-nums ${
+                  statusFilter === tab.id ? 'bg-white/15 text-white' : 'bg-neutral-100 text-neutral-500'
+                }`}
+              >
+                {counts[tab.id]}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="relative sm:w-64">
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <label htmlFor="bookings-search" className="sr-only">
+            Search bookings
+          </label>
+          <input
+            id="bookings-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter by event or ID..."
+            className="input-field h-9 py-1.5 pl-9 text-[13px]"
+          />
+        </div>
+      </div>
+
+      {/* Error */}
       {error && (
-        <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          <span>{error}</span>
-          <button type="button" onClick={loadBookings} className="font-semibold underline">
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-[13px] text-rose-700">
+          <span className="inline-flex items-center gap-2">
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={loadBookings}
+            className="font-semibold underline underline-offset-2"
+          >
             Retry
           </button>
         </div>
       )}
 
-      {loading ? (
-        <LoadingSpinner label="Loading your bookings..." />
-      ) : bookings.length === 0 ? (
-        <EmptyState
-          title="No bookings yet"
-          description="You haven't reserved any event seats yet. Browse upcoming events to book your spot."
-          action={
-            <Link to="/" className="btn-primary">
-              Browse Events
-            </Link>
-          }
-        />
-      ) : (
-        <div className="space-y-4">
-          {bookings.map((booking) => {
-            const event = booking.event;
-            const isActive = booking.status === 'active';
-            const formattedEventDate = event?.date
-              ? new Date(event.date).toLocaleString(undefined, {
-                  weekday: 'short',
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'Date unavailable';
-
-            return (
-              <article
-                key={booking.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center"
+      {/* Bookings list */}
+      <div className="mt-5">
+        {loading ? (
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+            {[1, 2, 3].map((i) => (
+              <BookingRowSkeleton key={i} />
+            ))}
+          </div>
+        ) : bookings.length === 0 ? (
+          <EmptyState
+            icon={<TicketIcon className="h-5 w-5" />}
+            title="No bookings yet"
+            description="Once you reserve a seat for an upcoming event, it will appear here with instant status tracking."
+            action={
+              <Link to="/events" className="btn-primary">
+                Explore events
+              </Link>
+            }
+          />
+        ) : filteredBookings.length === 0 ? (
+          <EmptyState
+            icon={<SearchIcon className="h-5 w-5" />}
+            title="No matching bookings"
+            description="No reservations matched your current status filter or search query."
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                }}
+                className="btn-secondary"
               >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-lg font-semibold text-slate-900">
-                      {event?.title || 'Event removed'}
-                    </h2>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-                        isActive
-                          ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                          : 'bg-slate-100 text-slate-600 ring-slate-200'
-                      }`}
-                    >
-                      {isActive ? 'Active' : 'Cancelled'}
-                    </span>
-                    {event?.isPast && (
-                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
-                        Past Event
+                Reset filters
+              </button>
+            }
+          />
+        ) : (
+          <div className="animate-fade-in overflow-hidden rounded-xl border border-neutral-200 bg-white">
+            {filteredBookings.map((booking) => {
+              const event = booking.event;
+              const isActive = booking.status === 'active';
+              const parts = getDateParts(event?.date);
+              const refCode = booking.id.slice(-8).toUpperCase();
+
+              return (
+                <article
+                  key={booking.id}
+                  className="flex flex-col justify-between gap-4 border-b border-neutral-100 px-5 py-4 transition-colors last:border-b-0 hover:bg-neutral-50/50 md:flex-row md:items-center"
+                >
+                  <div className="flex min-w-0 items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-neutral-200 bg-[#FAFAFA] leading-none">
+                      <span className="text-[10px] font-semibold tracking-wider text-neutral-500">
+                        {parts.month}
                       </span>
-                    )}
+                      <span className="mt-0.5 text-[15px] font-semibold tabular-nums text-[#0A0A0A]">
+                        {parts.day}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {event?.id ? (
+                          <Link
+                            to={`/events/${event.id}`}
+                            state={{ event }}
+                            className="truncate text-[15px] font-semibold text-[#0A0A0A] transition hover:text-neutral-600"
+                          >
+                            {event.title}
+                          </Link>
+                        ) : (
+                          <span className="text-[15px] font-semibold text-neutral-500">
+                            Event unavailable
+                          </span>
+                        )}
+
+                        <Badge variant={isActive ? 'success' : 'neutral'} dot>
+                          {isActive ? 'Active' : 'Cancelled'}
+                        </Badge>
+                        {event?.isPast && <Badge variant="warning">Past</Badge>}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
+                        <span className="inline-flex items-center gap-1">
+                          <ClockIcon className="h-3.5 w-3.5 text-neutral-400" />
+                          {parts.shortWithTime}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPinIcon className="h-3.5 w-3.5 text-neutral-400" />
+                          {event?.venue || 'Venue unavailable'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-neutral-400">
+                        <span className="font-mono text-neutral-500">REF-{refCode}</span>
+                        {event && (
+                          <>
+                            <span>&middot;</span>
+                            <span className="tabular-nums">
+                              {event.availableSeats} / {event.totalSeats} seats open
+                            </span>
+                          </>
+                        )}
+                        <span>&middot;</span>
+                        <span>Booked {getDateParts(booking.createdAt).short}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <p className="text-sm text-slate-600">
-                    {formattedEventDate} &middot; {event?.venue || 'Venue unavailable'}
-                  </p>
+                  <div className="flex shrink-0 items-center gap-2 self-start md:self-center">
+                    {event?.id && (
+                      <Link
+                        to={`/events/${event.id}`}
+                        state={{ event }}
+                        className="btn-ghost px-3 py-1.5 text-xs"
+                      >
+                        View event
+                      </Link>
+                    )}
 
-                  {event && (
-                    <p className="text-xs text-slate-500">
-                      Current availability:{' '}
-                      <span className="font-medium text-slate-700">
-                        {event.availableSeats} / {event.totalSeats}
-                      </span>{' '}
-                      seats available &middot; Booked on{' '}
-                      {new Date(booking.createdAt).toLocaleDateString()}
-                    </p>
-                  )}
-                </div>
-
-                {isActive && (
-                  <button
-                    type="button"
-                    onClick={() => setBookingToCancel(booking)}
-                    className="btn-danger shrink-0 self-start sm:self-center"
-                  >
-                    Cancel Booking
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+                    {isActive ? (
+                      <button
+                        type="button"
+                        onClick={() => setBookingToCancel(booking)}
+                        className="btn-danger px-3 py-1.5 text-xs"
+                      >
+                        Cancel
+                      </button>
+                    ) : (
+                      event?.id &&
+                      !event.isPast &&
+                      event.availableSeats > 0 && (
+                        <Link
+                          to={`/events/${event.id}`}
+                          state={{ event }}
+                          className="btn-secondary px-3 py-1.5 text-xs"
+                        >
+                          Book again
+                        </Link>
+                      )
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {bookingToCancel && (
         <ConfirmModal
-          title="Cancel Booking"
-          message={`Are you sure you want to cancel your booking for "${
+          title="Cancel reservation"
+          message={`Are you sure you want to cancel your seat for "${
             bookingToCancel.event?.title || 'this event'
-          }"? Your seat will be released immediately and made available to others.`}
-          confirmLabel="Yes, Cancel"
+          }"? Your seat will immediately return to live inventory.`}
+          confirmLabel="Cancel reservation"
+          cancelLabel="Keep seat"
+          variant="danger"
           isProcessing={cancelling}
           onConfirm={handleConfirmCancel}
           onCancel={() => setBookingToCancel(null)}
