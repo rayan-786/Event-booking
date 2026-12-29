@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { getDateParts } from '../utils/formatDate';
 import { CalendarIcon, MapPinIcon, ShieldIcon, TicketIcon, XIcon } from './ui/Icons';
 
@@ -8,6 +9,14 @@ export default function BookingConfirmModal({
   onConfirm,
   onClose,
 }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSubmitting, onClose]);
+
   if (!event) return null;
   const parts = getDateParts(event.date);
 

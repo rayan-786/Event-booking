@@ -102,17 +102,6 @@ export function TicketIcon({ className = 'h-4 w-4' }) {
   );
 }
 
-export function UsersIcon({ className = 'h-4 w-4' }) {
-  return (
-    <svg {...svgProps(className)}>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
 export function ShieldIcon({ className = 'h-4 w-4' }) {
   return (
     <svg {...svgProps(className)}>
@@ -260,12 +249,3 @@ export function ChevronRightIcon({ className = 'h-4 w-4' }) {
   );
 }
 
-export function LayersIcon({ className = 'h-4 w-4' }) {
-  return (
-    <svg {...svgProps(className)}>
-      <polygon points="12 2 2 7 12 12 22 7 12 2" />
-      <polyline points="2 17 12 22 22 17" />
-      <polyline points="2 12 12 17 22 12" />
-    </svg>
-  );
-}

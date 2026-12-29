@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { XIcon } from './ui/Icons';
 
 export default function ConfirmModal({
@@ -10,6 +11,14 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !isProcessing) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isProcessing, onCancel]);
+
   return (
     <div
       className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4 backdrop-blur-[2px]"
