@@ -34,9 +34,29 @@ const errorHandler = (err, _req, res, _next) => {
       message = 'Duplicate resource conflict';
     }
     errors = undefined;
+  } else if (
+    err.code === 112 ||
+    err.codeName === 'WriteConflict' ||
+    (typeof err.hasErrorLabel === 'function' && err.hasErrorLabel('TransientTransactionError'))
+  ) {
+    statusCode = 409;
+    message = 'Request conflicted with a concurrent update. Please try again.';
+    errors = undefined;
+  } else if (
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongoTimeoutError'
+  ) {
+    statusCode = 503;
+    message = 'Database service is temporarily unavailable. Please try again.';
+    errors = undefined;
   } else if (err.name === 'JsonWebTokenError') {
     statusCode = 401;
     message = 'Invalid authentication token';
+    errors = undefined;
+  } else if (err.name === 'NotBeforeError') {
+    statusCode = 401;
+    message = 'Authentication token is not yet active';
     errors = undefined;
   } else if (err.name === 'TokenExpiredError') {
     statusCode = 401;
@@ -45,6 +65,10 @@ const errorHandler = (err, _req, res, _next) => {
   } else if (err.type === 'entity.parse.failed') {
     statusCode = 400;
     message = 'Invalid JSON request body';
+    errors = undefined;
+  } else if (err.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request body exceeds the maximum allowed size';
     errors = undefined;
   } else if (!err.isOperational) {
     if (env.nodeEnv !== 'test') {

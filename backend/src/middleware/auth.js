@@ -23,6 +23,9 @@ const verifyToken = asyncHandler(async (req, _res, next) => {
     if (err.name === 'TokenExpiredError') {
       return next(new AppError('Authentication token has expired', 401));
     }
+    if (err.name === 'NotBeforeError') {
+      return next(new AppError('Authentication token is not yet active', 401));
+    }
     return next(new AppError('Invalid authentication token', 401));
   }
 

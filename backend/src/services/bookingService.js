@@ -30,6 +30,7 @@ const bookEvent = async (eventId, userId) => {
 
   try {
     await session.withTransaction(async () => {
+      result = null;
       const now = new Date();
 
       // Atomic conditional update prevents overbooking even under concurrent requests.
@@ -104,6 +105,7 @@ const cancelBooking = async (bookingId, userId) => {
 
   try {
     await session.withTransaction(async () => {
+      result = null;
       const booking = await Booking.findById(bookingId).session(session);
 
       if (!booking) {
