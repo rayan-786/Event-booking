@@ -9,6 +9,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import EventCard from '../components/EventCard';
 import Pagination from '../components/Pagination';
 import EmptyState from '../components/EmptyState';
+import BookingConfirmModal from '../components/BookingConfirmModal';
 import { EventCardSkeleton } from '../components/ui/Skeleton';
 import { AlertCircleIcon, GridIcon, ListIcon, SearchIcon } from '../components/ui/Icons';
 
@@ -19,7 +20,7 @@ const AVAILABILITY_FILTERS = [
 ];
 
 export default function EventsPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { showSuccess, showError, showInfo } = useToast();
   const navigate = useNavigate();
 
@@ -38,6 +39,7 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [bookingEventId, setBookingEventId] = useState(null);
+  const [selectedEventToBook, setSelectedEventToBook] = useState(null);
   const [activeBookedEventIds, setActiveBookedEventIds] = useState(new Set());
 
   const loadEvents = useCallback(async (targetPage, query) => {
@@ -101,13 +103,18 @@ export default function EventsPage() {
     return events;
   }, [events, availabilityFilter]);
 
-  const handleBook = async (event) => {
+  const handleBook = (event) => {
     if (!isAuthenticated) {
       showInfo('Sign in to reserve your seat.');
       navigate('/login');
       return;
     }
+    setSelectedEventToBook(event);
+  };
 
+  const handleConfirmBook = async () => {
+    if (!selectedEventToBook) return;
+    const event = selectedEventToBook;
     setBookingEventId(event.id);
     try {
       const res = await bookEventRequest(event.id);
@@ -120,9 +127,11 @@ export default function EventsPage() {
         next.add(event.id);
         return next;
       });
+      setSelectedEventToBook(null);
       showSuccess(`Seat reserved for ${event.title}.`);
     } catch (err) {
       showError(extractErrorMessage(err, 'Unable to book this event.'));
+      setSelectedEventToBook(null);
       loadEvents(page, debouncedSearch);
       loadActiveBookings();
     } finally {
@@ -342,6 +351,16 @@ export default function EventsPage() {
         totalEvents={pagination.totalEvents}
         onPageChange={setPage}
       />
+
+      {selectedEventToBook && (
+        <BookingConfirmModal
+          event={selectedEventToBook}
+          user={user}
+          isSubmitting={bookingEventId === selectedEventToBook.id}
+          onConfirm={handleConfirmBook}
+          onClose={() => setSelectedEventToBook(null)}
+        />
+      )}
     </section>
   );
 }
