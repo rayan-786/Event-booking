@@ -108,7 +108,7 @@ export default function LoginPage() {
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
             }}
-            placeholder="name@company.com"
+            placeholder="rayan1company.com"
             className={`input-field ${fieldErrors.email ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/15' : ''}`}
             aria-invalid={Boolean(fieldErrors.email)}
             required

@@ -105,7 +105,7 @@ export default function RegisterPage() {
               setName(e.target.value);
               if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: '' }));
             }}
-            placeholder="Jordan Lee"
+            placeholder="Rayan Ahmad"
             className={`input-field ${fieldErrors.name ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/15' : ''}`}
             aria-invalid={Boolean(fieldErrors.name)}
             required
@@ -128,7 +128,7 @@ export default function RegisterPage() {
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
             }}
-            placeholder="jordan@company.com"
+            placeholder="rayanahmad@company.com"
             className={`input-field ${fieldErrors.email ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/15' : ''}`}
             aria-invalid={Boolean(fieldErrors.email)}
             required
