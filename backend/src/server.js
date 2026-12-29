@@ -34,4 +34,9 @@ const startServer = async () => {
   }
 };
 
-startServer();
+// Export Express app for serverless platforms (e.g. Vercel); only listen when run directly.
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
