@@ -2,8 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
 import ToastContainer from './components/ToastContainer';
+import LandingPage from './pages/LandingPage';
 import EventsPage from './pages/EventsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -15,11 +17,12 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <div className="flex min-h-screen flex-col bg-slate-50">
+          <div className="flex min-h-screen flex-col bg-[#FAFAFA]">
             <Navbar />
             <main className="flex-1">
               <Routes>
-                <Route path="/" element={<EventsPage />} />
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/events" element={<EventsPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route
@@ -41,9 +44,7 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-              EventFlow &mdash; Full-Stack Event Booking System
-            </footer>
+            <Footer />
           </div>
           <ToastContainer />
         </AuthProvider>

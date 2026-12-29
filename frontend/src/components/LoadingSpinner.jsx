@@ -5,8 +5,8 @@ export default function LoadingSpinner({ label = 'Loading...', fullPage = false 
 
   return (
     <div className={wrapperClass} role="status" aria-live="polite">
-      <div className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" />
-      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-200 border-t-[#0A0A0A]" />
+      <p className="text-[13px] font-medium text-neutral-500">{label}</p>
     </div>
   );
 }

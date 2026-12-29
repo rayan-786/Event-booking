@@ -1,9 +1,19 @@
 import { useToast } from '../hooks/useToast';
+import { AlertCircleIcon, CheckCircleIcon, XIcon } from './ui/Icons';
 
 const STYLES = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  error: 'border-rose-200 bg-rose-50 text-rose-900',
-  info: 'border-indigo-200 bg-indigo-50 text-indigo-900',
+  success: {
+    container: 'border-emerald-200 bg-white text-[#0A0A0A]',
+    icon: 'text-emerald-600',
+  },
+  error: {
+    container: 'border-rose-200 bg-white text-[#0A0A0A]',
+    icon: 'text-rose-600',
+  },
+  info: {
+    container: 'border-neutral-200 bg-white text-[#0A0A0A]',
+    icon: 'text-neutral-600',
+  },
 };
 
 export default function ToastContainer() {
@@ -13,31 +23,33 @@ export default function ToastContainer() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+      className="fixed bottom-5 right-5 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
       aria-live="polite"
       aria-atomic="true"
     >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          role="alert"
-          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm font-medium shadow-lg transition ${
-            STYLES[toast.type] || STYLES.info
-          }`}
-        >
-          <span>{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => removeToast(toast.id)}
-            className="ml-2 shrink-0 rounded p-0.5 opacity-60 transition hover:opacity-100"
-            aria-label="Dismiss notification"
+      {toasts.map((toast) => {
+        const style = STYLES[toast.type] || STYLES.info;
+        const Icon = toast.type === 'success' ? CheckCircleIcon : AlertCircleIcon;
+
+        return (
+          <div
+            key={toast.id}
+            role="alert"
+            className={`animate-fade-up flex items-center gap-3 rounded-xl border px-4 py-3 text-[13px] font-medium shadow-elevated ${style.container}`}
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      ))}
+            <Icon className={`h-4 w-4 shrink-0 ${style.icon}`} />
+            <span className="flex-1 leading-snug">{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => removeToast(toast.id)}
+              className="shrink-0 rounded-md p-1 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+              aria-label="Dismiss notification"
+            >
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }
