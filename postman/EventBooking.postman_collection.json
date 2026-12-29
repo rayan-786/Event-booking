@@ -1,0 +1,556 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8d2-9c14-4d6e-b3b8-1f9a2e4c7d01",
+    "name": "Event Booking System API",
+    "description": "Complete Postman collection for the Full-Stack Event Booking System REST API. Includes Auth, Events, and Bookings endpoints with automatic token capture, example bodies, and sample responses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "eventId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bookingId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Checks whether the Express API server is running."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/health",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "health"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"API is running\",\n  \"data\": {\n    \"status\": \"ok\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('userToken', json.data.token);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Registers a new standard user account. Always assigns role 'user' regardless of input."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"User registered successfully\",\n  \"data\": {\n    \"token\": \"<jwt-token>\",\n    \"user\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0d1\",\n      \"name\": \"Jane Doe\",\n      \"email\": \"jane@example.com\",\n      \"role\": \"user\",\n      \"createdAt\": \"2027-01-01T10:00:00.000Z\"\n    }\n  }\n}"
+            },
+            {
+              "name": "409 Duplicate Email",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"An account with this email already exists\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('userToken', json.data.token);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Authenticates a standard user and automatically saves userToken."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"<jwt-token>\",\n    \"user\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0d1\",\n      \"name\": \"Jane Doe\",\n      \"email\": \"jane@example.com\",\n      \"role\": \"user\",\n      \"createdAt\": \"2027-01-01T10:00:00.000Z\"\n    }\n  }\n}"
+            },
+            {
+              "name": "401 Invalid Credentials",
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"Invalid email or password\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('adminToken', json.data.token);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"ChangeMe123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Authenticates the seeded admin account and automatically saves adminToken."
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Returns the currently authenticated user profile derived from the Bearer JWT."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "List Events (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?page=1&limit=10&search=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "includePast",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Publicly lists upcoming events with pagination, case-insensitive title search, and available seat counts."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Events retrieved successfully\",\n  \"data\": {\n    \"events\": [\n      {\n        \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n        \"title\": \"Annual Tech Concert 2027\",\n        \"description\": \"Live music and networking with engineers.\",\n        \"date\": \"2027-06-15T18:00:00.000Z\",\n        \"venue\": \"Grand Hall\",\n        \"totalSeats\": 50,\n        \"bookedSeats\": 12,\n        \"availableSeats\": 38,\n        \"isPast\": false\n      }\n    ],\n    \"pagination\": {\n      \"totalEvents\": 1,\n      \"currentPage\": 1,\n      \"totalPages\": 1,\n      \"limit\": 10\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Event (Admin Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.event && json.data.event.id) {",
+                  "    pm.collectionVariables.set('eventId', json.data.event.id);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Annual Tech Concert 2027\",\n  \"description\": \"Live music, keynote talks, and developer networking.\",\n  \"date\": \"2027-06-15T18:00:00.000Z\",\n  \"venue\": \"Grand Convention Hall\",\n  \"totalSeats\": 50\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"]
+            },
+            "description": "Creates a new future event. Requires admin Bearer token."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Event created successfully\",\n  \"data\": {\n    \"event\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n      \"title\": \"Annual Tech Concert 2027\",\n      \"description\": \"Live music, keynote talks, and developer networking.\",\n      \"date\": \"2027-06-15T18:00:00.000Z\",\n      \"venue\": \"Grand Convention Hall\",\n      \"totalSeats\": 50,\n      \"bookedSeats\": 0,\n      \"availableSeats\": 50,\n      \"isPast\": false\n    }\n  }\n}"
+            },
+            {
+              "name": "403 Forbidden (Non-Admin)",
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"You do not have permission to perform this action\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Event (Admin Only)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Annual Tech Concert 2027 — Updated\",\n  \"venue\": \"Grand Convention Hall B\",\n  \"totalSeats\": 60\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "{{eventId}}"]
+            },
+            "description": "Updates an existing event. Cannot modify bookedSeats directly or reduce totalSeats below bookedSeats."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Event updated successfully\",\n  \"data\": {\n    \"event\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n      \"title\": \"Annual Tech Concert 2027 — Updated\",\n      \"venue\": \"Grand Convention Hall B\",\n      \"totalSeats\": 60,\n      \"bookedSeats\": 0,\n      \"availableSeats\": 60,\n      \"isPast\": false\n    }\n  }\n}"
+            },
+            {
+              "name": "409 Total Seats Below Booked",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"Total seats cannot be reduced below currently booked seats (1)\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Book Event Seat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.booking && json.data.booking.id) {",
+                  "    pm.collectionVariables.set('bookingId', json.data.booking.id);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/book",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "{{eventId}}", "book"]
+            },
+            "description": "Atomically reserves 1 seat inside a MongoDB transaction. Prevents overbooking and duplicate active bookings."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Seat booked successfully\",\n  \"data\": {\n    \"booking\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0f3\",\n      \"user\": \"65f1a2b3c4d5e6f7a8b9c0d1\",\n      \"status\": \"active\",\n      \"cancelledAt\": null,\n      \"event\": {\n        \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n        \"title\": \"Annual Tech Concert 2027\",\n        \"totalSeats\": 50,\n        \"bookedSeats\": 1,\n        \"availableSeats\": 49\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "409 No Seats Available",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"No seats available for this event\"\n}"
+            },
+            {
+              "name": "409 Duplicate Active Booking",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"You already have an active booking for this event\"\n}"
+            },
+            {
+              "name": "400 Past Event",
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"Cannot book a past event\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get My Bookings",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/my",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "my"]
+            },
+            "description": "Retrieves all active and cancelled bookings owned by the authenticated user."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Bookings retrieved successfully\",\n  \"data\": {\n    \"bookings\": [\n      {\n        \"id\": \"65f1a2b3c4d5e6f7a8b9c0f3\",\n        \"user\": \"65f1a2b3c4d5e6f7a8b9c0d1\",\n        \"status\": \"active\",\n        \"cancelledAt\": null,\n        \"event\": {\n          \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n          \"title\": \"Annual Tech Concert 2027\",\n          \"date\": \"2027-06-15T18:00:00.000Z\",\n          \"venue\": \"Grand Convention Hall\",\n          \"totalSeats\": 50,\n          \"bookedSeats\": 1,\n          \"availableSeats\": 49\n        }\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{bookingId}}", "cancel"]
+            },
+            "description": "Cancels an active booking owned by the authenticated user inside a MongoDB transaction and releases the seat."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": true,\n  \"message\": \"Booking cancelled successfully\",\n  \"data\": {\n    \"booking\": {\n      \"id\": \"65f1a2b3c4d5e6f7a8b9c0f3\",\n      \"user\": \"65f1a2b3c4d5e6f7a8b9c0d1\",\n      \"status\": \"cancelled\",\n      \"cancelledAt\": \"2027-01-02T12:00:00.000Z\",\n      \"event\": {\n        \"id\": \"65f1a2b3c4d5e6f7a8b9c0e2\",\n        \"title\": \"Annual Tech Concert 2027\",\n        \"totalSeats\": 50,\n        \"bookedSeats\": 0,\n        \"availableSeats\": 50\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "403 Forbidden (Not Owner)",
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"You are not authorized to cancel this booking\"\n}"
+            },
+            {
+              "name": "409 Already Cancelled",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"success\": false,\n  \"message\": \"This booking has already been cancelled\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
