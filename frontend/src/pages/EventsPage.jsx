@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { fetchEventsRequest } from '../services/eventService';
 import { bookEventRequest, fetchMyBookingsRequest } from '../services/bookingService';
 import { extractErrorMessage } from '../services/api';
@@ -8,8 +8,15 @@ import { useToast } from '../hooks/useToast';
 import { useDebounce } from '../hooks/useDebounce';
 import EventCard from '../components/EventCard';
 import Pagination from '../components/Pagination';
-import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
+import { EventCardSkeleton } from '../components/ui/Skeleton';
+import { AlertCircleIcon, GridIcon, ListIcon, SearchIcon } from '../components/ui/Icons';
+
+const AVAILABILITY_FILTERS = [
+  { id: 'all', label: 'All upcoming' },
+  { id: 'available', label: 'Available' },
+  { id: 'selling-fast', label: 'Selling fast' },
+];
 
 export default function EventsPage() {
   const { isAuthenticated } = useAuth();
@@ -24,7 +31,9 @@ export default function EventsPage() {
     limit: 6,
   });
   const [searchInput, setSearchInput] = useState('');
-  const debouncedSearch = useDebounce(searchInput, 300);
+  const debouncedSearch = useDebounce(searchInput, 280);
+  const [availabilityFilter, setAvailabilityFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('grid');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,7 +72,7 @@ export default function EventsPage() {
       );
       setActiveBookedEventIds(ids);
     } catch {
-      // Non-blocking UI hint; backend enforces duplicate booking prevention.
+      // Non-blocking UI indicator; backend strictly prevents duplicate bookings.
     }
   }, [isAuthenticated]);
 
@@ -79,29 +88,41 @@ export default function EventsPage() {
     loadActiveBookings();
   }, [loadActiveBookings]);
 
-  const handleBook = async (eventId) => {
+  const filteredEvents = useMemo(() => {
+    if (availabilityFilter === 'available') {
+      return events.filter((ev) => !ev.isPast && ev.availableSeats > 0);
+    }
+    if (availabilityFilter === 'selling-fast') {
+      return events.filter((ev) => {
+        const threshold = Math.max(3, Math.floor(ev.totalSeats * 0.2));
+        return !ev.isPast && ev.availableSeats > 0 && ev.availableSeats <= threshold;
+      });
+    }
+    return events;
+  }, [events, availabilityFilter]);
+
+  const handleBook = async (event) => {
     if (!isAuthenticated) {
-      showInfo('Please log in to book a seat.');
+      showInfo('Sign in to reserve your seat.');
       navigate('/login');
       return;
     }
 
-    setBookingEventId(eventId);
+    setBookingEventId(event.id);
     try {
-      const res = await bookEventRequest(eventId);
+      const res = await bookEventRequest(event.id);
       const updatedEvent = res.data.booking.event;
       setEvents((prev) =>
-        prev.map((ev) => (ev.id === eventId ? { ...ev, ...updatedEvent } : ev))
+        prev.map((ev) => (ev.id === event.id ? { ...ev, ...updatedEvent } : ev))
       );
       setActiveBookedEventIds((prev) => {
         const next = new Set(prev);
-        next.add(eventId);
+        next.add(event.id);
         return next;
       });
-      showSuccess('Seat booked successfully! View it in My Bookings.');
+      showSuccess(`Seat reserved for ${event.title}.`);
     } catch (err) {
       showError(extractErrorMessage(err, 'Unable to book this event.'));
-      // Refresh event counts in case seats were taken concurrently.
       loadEvents(page, debouncedSearch);
       loadActiveBookings();
     } finally {
@@ -110,100 +131,185 @@ export default function EventsPage() {
   };
 
   const handleLoginPrompt = () => {
-    showInfo('Log in or create an account to reserve your seat.');
+    showInfo('Sign in or register to reserve a seat.');
     navigate('/login');
   };
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      {/* Page header */}
+      <div className="flex flex-col gap-4 border-b border-neutral-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Upcoming Events</h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Browse live events and reserve your seat instantaneously with real-time availability.
+          <p className="label-micro">Discovery</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A]">
+            Upcoming Events
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            Live seat availability synced directly with transactional bookings.
           </p>
         </div>
 
-        <div className="w-full sm:w-80">
-          <label htmlFor="event-search" className="sr-only">
-            Search events by title
-          </label>
-          <div className="relative">
-            <svg
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
-            </svg>
-            <input
-              id="event-search"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search events by title..."
-              className="input-field pl-10"
-            />
-          </div>
+        <div className="flex items-center gap-2 text-[13px] text-neutral-500">
+          {!loading && (
+            <span className="rounded-full border border-neutral-200 bg-white px-3 py-1 font-medium tabular-nums text-neutral-700">
+              {pagination.totalEvents} event{pagination.totalEvents === 1 ? '' : 's'}
+            </span>
+          )}
         </div>
       </div>
 
+      {/* Subtle sign-in prompt bar for guests */}
       {!isAuthenticated && (
-        <div className="mb-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-5 py-4 sm:flex-row sm:items-center">
-          <p className="text-sm font-medium text-indigo-900">
-            Sign in or register for a free account to book seats and manage your reservations.
+        <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-5 py-3.5 sm:flex-row sm:items-center">
+          <p className="text-[13px] text-neutral-600">
+            Browsing as a guest. Sign in to reserve seats and track your bookings.
           </p>
-          <div className="flex items-center gap-2.5">
-            <button type="button" onClick={() => navigate('/login')} className="btn-secondary">
-              Log in
-            </button>
-            <button type="button" onClick={() => navigate('/register')} className="btn-primary">
-              Get Started
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/login" className="btn-secondary h-8 px-3 text-xs">
+              Sign in
+            </Link>
+            <Link to="/register" className="btn-primary h-8 px-3 text-xs">
+              Create account
+            </Link>
           </div>
         </div>
       )}
 
+      {/* Search & filter toolbar */}
+      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter events">
+          {AVAILABILITY_FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              role="tab"
+              aria-selected={availabilityFilter === filter.id}
+              onClick={() => setAvailabilityFilter(filter.id)}
+              className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                availabilityFilter === filter.id
+                  ? 'bg-[#0A0A0A] text-white'
+                  : 'border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:text-[#0A0A0A]'
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1 md:w-72">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <label htmlFor="events-search" className="sr-only">
+              Search events by title
+            </label>
+            <input
+              id="events-search"
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by event title..."
+              className="input-field h-9 py-1.5 pl-9 text-[13px]"
+            />
+          </div>
+
+          <div
+            className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-white p-0.5"
+            role="group"
+            aria-label="Toggle layout view"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-pressed={viewMode === 'grid'}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition ${
+                viewMode === 'grid'
+                  ? 'bg-neutral-100 text-[#0A0A0A]'
+                  : 'text-neutral-400 hover:text-neutral-700'
+              }`}
+              title="Grid view"
+            >
+              <GridIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition ${
+                viewMode === 'list'
+                  ? 'bg-neutral-100 text-[#0A0A0A]'
+                  : 'text-neutral-400 hover:text-neutral-700'
+              }`}
+              title="List view"
+            >
+              <ListIcon className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Error state */}
       {error && (
-        <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          <span>{error}</span>
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-[13px] text-rose-700">
+          <span className="inline-flex items-center gap-2">
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+            {error}
+          </span>
           <button
             type="button"
             onClick={() => loadEvents(page, debouncedSearch)}
-            className="font-semibold underline hover:text-rose-900"
+            className="font-semibold underline underline-offset-2 hover:text-rose-900"
           >
             Retry
           </button>
         </div>
       )}
 
-      {loading ? (
-        <LoadingSpinner label="Loading events..." />
-      ) : events.length === 0 ? (
-        <EmptyState
-          title={debouncedSearch ? 'No matching events found' : 'No upcoming events yet'}
-          description={
-            debouncedSearch
-              ? `We couldn't find any upcoming events matching "${debouncedSearch}". Try a different keyword.`
-              : 'Check back soon! New events will appear here once published by an administrator.'
-          }
-          action={
-            debouncedSearch && (
-              <button type="button" onClick={() => setSearchInput('')} className="btn-secondary">
-                Clear search
-              </button>
-            )
-          }
-        />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {events.map((event) => (
+      {/* Content */}
+      <div className="mt-6">
+        {loading ? (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((idx) => (
+              <EventCardSkeleton key={idx} />
+            ))}
+          </div>
+        ) : filteredEvents.length === 0 ? (
+          <EmptyState
+            title={
+              debouncedSearch
+                ? 'No matching events'
+                : availabilityFilter !== 'all'
+                  ? 'No events match this filter'
+                  : 'No upcoming events yet'
+            }
+            description={
+              debouncedSearch
+                ? `No upcoming events found for "${debouncedSearch}". Try a broader search term.`
+                : availabilityFilter !== 'all'
+                  ? 'Switch back to all upcoming events to see the full schedule.'
+                  : 'New events will appear here as soon as an administrator publishes them.'
+            }
+            action={
+              (debouncedSearch || availabilityFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    setAvailabilityFilter('all');
+                  }}
+                  className="btn-secondary"
+                >
+                  Reset filters
+                </button>
+              )
+            }
+          />
+        ) : viewMode === 'list' ? (
+          <div className="animate-fade-in overflow-hidden rounded-xl border border-neutral-200 bg-white">
+            {filteredEvents.map((event) => (
               <EventCard
                 key={event.id}
                 event={event}
+                viewMode="list"
                 isAuthenticated={isAuthenticated}
                 isBooking={bookingEventId === event.id}
                 isAlreadyBooked={activeBookedEventIds.has(event.id)}
@@ -212,15 +318,30 @@ export default function EventsPage() {
               />
             ))}
           </div>
+        ) : (
+          <div className="animate-fade-in grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredEvents.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                viewMode="grid"
+                isAuthenticated={isAuthenticated}
+                isBooking={bookingEventId === event.id}
+                isAlreadyBooked={activeBookedEventIds.has(event.id)}
+                onBook={handleBook}
+                onLoginPrompt={handleLoginPrompt}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
-          <Pagination
-            currentPage={pagination.currentPage}
-            totalPages={pagination.totalPages}
-            totalEvents={pagination.totalEvents}
-            onPageChange={setPage}
-          />
-        </>
-      )}
+      <Pagination
+        currentPage={pagination.currentPage}
+        totalPages={pagination.totalPages}
+        totalEvents={pagination.totalEvents}
+        onPageChange={setPage}
+      />
     </section>
   );
 }
